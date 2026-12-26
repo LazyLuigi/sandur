@@ -41,7 +41,7 @@ export class Engine {
   }
   // compile tous les shaders sans bloquer la page quand le navigateur le permet
   async warm() {
-    const r = this.r, c = this.cam, k = this.clouds, p = this.post; if (r.isGpu) { r.prechauffe(this.terrain.scene, p.A); r.prechauffe(this.solid, p.A); r.prechauffe(this.fx, p.B); await r.pret(); return; } const L = [k.pSh, k.pMarch, k.pLow, k.pAcc, this.sky.pEnv, p.pComp, p.pTAA, p.pD, p.pU, p.pR, p.pE, p.pF, k.pCopy].map(x => x.scene); L.push(this.terrain.scene, this.solid, this.fx);
+    const r = this.r, c = this.cam, k = this.clouds, p = this.post; if (r.isGpu) { r.initRenderTarget(p.A); r.initRenderTarget(k.h0); if (this.onFX) this.onFX(); /* les effets lisent la profondeur : sans elle, ils ne se preparaient qu'a leur premiere apparition, en plein vol */ r.prechauffe(this.terrain.scene, p.A); r.prechauffe(this.solid, p.A); r.prechauffe(this.fx, p.B); for (const [s, t] of this.autres || []) r.prechauffe(s, t); await r.pret(); return; } const L = [k.pSh, k.pMarch, k.pLow, k.pAcc, this.sky.pEnv, p.pComp, p.pTAA, p.pD, p.pU, p.pR, p.pE, p.pF, k.pCopy].map(x => x.scene); L.push(this.terrain.scene, this.solid, this.fx, ...(this.autres || []).map(x => x[0]));
     try { await Promise.race([Promise.all(L.map(s => r.compileAsync(s, c))), new Promise(f => setTimeout(f, 40000))]); } catch (e) { console.warn(e); }
   }
   // lit de temps en temps un pixel des nuages : sommes-nous dedans, le soleil est-il cache ?
@@ -72,7 +72,7 @@ export class Engine {
     this.planeShadow(); { const c = U.uCloud.value, y = cam.position.y; if (U.uImm.value > 0.5 || y > c.x && y < c.y) this.clouds.soleil(); } this.terrain.select(cam, dt);
     const A = this.post.A; r.setRenderTarget(A); r.setClearColor(0, 1); r.clear(true, true, false); if (!this.enHaut || this.frameN < 4) r.render(this.terrain.scene, cam); /* au-dessus des nuages, le monde n'existe pas encore ; il est dessine une premiere fois sous l'ecran de chargement, pour etre pret */ this.clouds.render(A.depthTexture, this.post.uVPn.value, cam.fov);
     r.setRenderTarget(A); r.render(this.solid, cam);
-    this.post.composite(this.clouds); if (this.onFX) this.onFX(); r.setRenderTarget(this.post.B); r.render(this.fx, cam);
+    this.post.composite(this.clouds); if (this.onFX) this.onFX(); if (this.eau) this.eau.rendre(); r.setRenderTarget(this.post.B); r.render(this.fx, cam);
     this.sunScreen(mV, dt); this.post.pE.u.uDt.value = dt * (this.oeil || 1); this.post.finish();
     if (coupe) this.post.pF.u.uSunS.value.w = this.sunVu; this.prevVP.copy(mV); this.prevCam.copy(cam.position); P.copy(mP); cam.projectionMatrixInverse.copy(P).invert();
   }

@@ -2,6 +2,8 @@
 import { THREE, U, pick, mat, clamp, rand, randn } from './core.js';
 import { HEAD, NOISE, SKY, FOG, SHADOW, ENV, DEPTH, EXPO } from './glsl.js';
 import { image, tex } from './assets.js';
+import { Gerbe } from './gerbe.js';
+import { Percee } from './percee.js';
 
 const PRE = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, transparent: true, side: THREE.DoubleSide };
 const CL = `
@@ -114,14 +116,18 @@ export class Sparks {
 const WV = HEAD + `in vec3 position; uniform mat4 modelMatrix; uniform mat4 modelViewMatrix; uniform mat4 projectionMatrix; out vec3 vL; void main(){ vL=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 const WF = HEAD + NOISE + SKY + SHADOW + ENV + SOFT + `
 in vec3 vL; out vec4 o; uniform mat4 uInv; uniform mat4 modelMatrix; uniform sampler3D uDetail; uniform float uTime; uniform float uFrame; uniform vec2 uI; uniform vec3 uFwd;
+#define JD 6.
 const vec3 B0=vec3(-8.2,-4.7,-5.4),B1=vec3(8.2,4.9,10.5);
+// passage du mur du son : une jupe de vapeur accrochee a l'onde de choc, au-dessus de l'aile. Front net, frange dechiree, stries qui filent vers l'arriere
+// (d'apres jet-threejs-video, M7mdt7, licence MIT)
+float jupe(vec3 p,float n,float m){ float r=length(vec2(p.x*.76,(p.y-.05)*1.18)),b=p.z-(r*.34-.15); return smoothstep(0.,1.5,b+(n-.5)*1.6)*exp(-max(b,0.)*mix(1.15,.36,n))*smoothstep(5.9,3.2,r+n*2.6-.6)*smoothstep(1.3,2.8,r)*smoothstep(-1.8,1.1,p.y)*smoothstep(.20,.62,n*.6+m*.5); }
 float dens(vec3 p){ float ax=abs(p.x); float d=0.;
   if(uI.x>.01){ float zl=-2.05+(ax-1.55)*.88; float cz=p.z-zl; float th=.16+.34*sat(cz*.24); float yy=(p.y-.30-th*.6)/th; float sh=exp(-yy*yy)*smoothstep(.15,1.5,cz)*exp(-max(p.z-3.6,0.)*.42)*smoothstep(7.1,6.0,ax)*smoothstep(.9,1.7,ax); float k=(p.z+4.6)/9.; vec2 vc=vec2(1.35+1.25*sat(k),.55+1.0*sat(k)); float vr=.10+.34*sat(k); float vx=exp(-dot(vec2(ax,p.y)-vc,vec2(ax,p.y)-vc)/(vr*vr))*smoothstep(-.02,.12,k)*exp(-max(p.z-5.,0.)*.5); d+=uI.x*(sh*.85+vx*1.15); }
-  if(uI.y>.01){ float r=length(vec2(p.x*.62,(p.y-.05)*1.15)); float zf=-1.7+r*1.05; float q=p.z-zf; float co=exp(-q*q*(q<0.?26.:1.9))+.22*smoothstep(0.,.5,q)*exp(-max(q,0.)*.55); d+=uI.y*1.05*co*smoothstep(5.0,2.6,r)*smoothstep(.55,1.9,r); }
   return d; }
+float bruitJ(vec3 p,out float m){ float an=atan(p.x,p.y+.4),r=length(p.xy); m=textureLod(uDetail,vec3(an*1.05,r*.05,p.z*.045-uTime*2.6),0.).r; return textureLod(uDetail,vec3(an*.34,r*.022,p.z*.026-uTime*1.7),0.).r; }
 void main(){ vec3 ro=(uInv*vec4(uCam,1.)).xyz; vec3 rd=vL-ro; float L=length(rd); rd/=L; vec3 b0=B0,b1=B1; if(uI.y<=.01){ b0=vec3(-7.3,-.15,-4.7); b1=vec3(7.3,2.05,9.5); } vec3 a=(b0-ro)/rd,b=(b1-ro)/rd; vec3 mn=min(a,b),mx=max(a,b); float t0=max(max(mn.x,mn.y),max(mn.z,0.)),t1=min(mx.x,min(mx.y,mx.z)); vec3 wd=normalize(mat3(modelMatrix)*rd); float z=linZ(textureLod(uDepth,gl_FragCoord.xy/uRes,0.).r)/max(dot(wd,uFwd),.05); t1=min(t1,z); float on=step(t0,t1-.001); t1=max(t1,t0+.001);
   float dt=(t1-t0)/float(VST); ivec2 px=ivec2(gl_FragCoord.xy)&1; vec2 pq=vec2(px); float t=t0+dt*(float(px.y==0?px.x*2:3-px.x*2)+ign(floor(gl_FragCoord.xy*.5),mod(uFrame,32.)))*.25; float T=1.; vec3 C=vec3(0.); vec3 s=normalize((uInv*vec4(uSunDir,0.)).xyz); float mu=dot(wd,uSunDir); vec3 P0=(modelMatrix*vec4(0.,0.,0.,1.)).xyz; vec3 S=uSunCol*cloudShadow(P0)*(.55+3.2*hg(mu,.6)),A=envDiff(vec3(0.,1.,0.))*1.15;
-  if(on>.5) for(int i=0;i<VST;i++){ vec3 p=ro+rd*t; float d=dens(p); if(d>.02){ vec3 q=p*vec3(.19,.19,.050)-vec3(0.,0.,uTime*2.9); float n=textureLod(uDetail,q,0.).r*.62+textureLod(uDetail,q*2.7+.3,0.).r*.38; d=sat(d*1.55-(1.-n)*1.15)*1.25; if(d>0.){ float sh=dens(p+s*.5)*.8+dens(p+s*1.2)*.6; float e=exp(-d*dt*1.35); C+=T*(1.-e)*(S*exp(-sh*.9)+A*.8); T*=e; if(T<.03) break; } } t+=dt; }
+  if(on>.5) for(int i=0;i<VST;i++){ vec3 p=ro+rd*t; if(uI.y>.01&&p.z>-1.2&&p.z<7.&&p.y>-1.8){ float m,n=bruitJ(p,m),d=uI.y*jupe(p,n,m); if(d>.004){ float sh=uI.y*(jupe(p+s*.6,n,m)*.9+jupe(p+s*1.6,.5,.5)*1.2),e=exp(-d*dt*JD); C+=T*(1.-e)*(S*1.3*(.25+.75*exp(-sh*1.4))+A); T*=e; } } float d=dens(p); if(d>.02){ vec3 q=p*vec3(.19,.19,.050)-vec3(0.,0.,uTime*2.9); float n=textureLod(uDetail,q,0.).r*.62+textureLod(uDetail,q*2.7+.3,0.).r*.38; d=sat(d*1.55-(1.-n)*1.15)*1.25; if(d>0.){ float sh=dens(p+s*.5)*.8+dens(p+s*1.2)*.6; float e=exp(-d*dt*1.35); C+=T*(1.-e)*(S*exp(-sh*.9)+A*.8); T*=e; if(T<.03) break; } } t+=dt; }
   // les quatre pixels d'un bloc tirent chacun d'autres profondeurs : leur moyenne remplace le grain par un fondu
   vec4 v=vec4(C,1.-T); v-=(pq.x-.5)*dFdx(v)*dFdx(pq.x); v-=(pq.y-.5)*dFdy(v)*dFdy(pq.y); if(v.a<.004) discard; o=max(v,vec4(0.)); }`;
 
@@ -154,11 +160,11 @@ export class FX {
     const jg = new THREE.BufferGeometry(); jg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); jg.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); jg.setIndex(ix); this.uAB = { value: 0 }; const jmat = (u, pas) => mat({ vertexShader: JV, fragmentShader: JF, uniforms: { ...sh, uAB: u }, defines: { JST: pas }, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true, side: THREE.BackSide }), jm = jmat(this.uAB, q.flamme || 14);
     this.jet = new THREE.Group(); for (const x of [-1.01, 1.01]) { const j = new THREE.Mesh(jg, jm); j.position.set(x, 0, 8.05); j.frustumCulled = false; j.renderOrder = 3; this.jet.add(j); } this.jet.visible = false; this.debris = [];
     this.jets = [0, 1, 2].map(() => { const u = { value: 0 }, m = jmat(u, 6), g = new THREE.Group(); for (const x of [-1.01, 1.01]) { const j = new THREE.Mesh(jg, m); j.position.set(x, 0, 8.05); j.frustumCulled = false; j.renderOrder = 3; g.add(j); } g.visible = false; g.u = u; this.e.fx.add(g); return g; }); // ceux des ailiers
-    this.e.fx.add(this.rib.mesh, this.puffs.mesh, this.sparks.mesh, this.vap, this.jet); this.flashes = [];
+    this.percee = new Percee(); this.gerbe = this.e.eau = new Gerbe(this.e, sh); if (this.gerbe.go) this.e.fx.add(this.gerbe.go); this.e.fx.add(this.rib.mesh, this.gerbe.pose2, this.puffs.mesh, this.sparks.mesh, this.vap, this.jet); this.flashes = [];
   }
   bind() { const p = this.e.post, c = this.e.clouds; this.dyn.uDepth.value = p.A.depthTexture; this.dyn.uCl.value = c.out ? c.out.textures[0] : c.h0.textures[0]; this.dyn.uClD.value = c.out ? c.out.textures[1] : c.h0.textures[1]; }
   // hero : { group, vapG, vapM, ab }
-  hero(g, vapG, vapM, ab, visible) { this.uVap.uI.value.set(vapG, vapM); this.vap.visible = visible && (vapG > 0.03 || vapM > 0.03); if (this.vap.visible) { this.vap.matrix.copy(g.matrixWorld); this.uVap.uInv.value.copy(g.matrixWorld).invert(); this.e.cam.getWorldDirection(this.uVap.uFwd.value); } this.uAB.value = ab; { const f = U.uFeu.value; f.set(0, 0.05, 10.2, 1).applyMatrix4(g.matrixWorld); f.w = visible ? ab * (0.9 + 0.1 * Math.sin(U.uTime.value * 63)) : 0; } this.jet.visible = visible && ab > 0.02; if (this.jet.visible) { this.jet.position.copy(g.position); this.jet.quaternion.copy(g.quaternion); } }
+  hero(g, vapG, vapM, ab, visible) { g.updateMatrixWorld(); /* sinon la vapeur suivait l'avion avec une image de retard, plusieurs metres derriere lui */ this.uVap.uI.value.set(vapG, vapM); this.vap.visible = visible && (vapG > 0.03 || vapM > 0.03); if (this.vap.visible) { this.vap.matrix.copy(g.matrixWorld); this.uVap.uInv.value.copy(g.matrixWorld).invert(); this.e.cam.getWorldDirection(this.uVap.uFwd.value); } this.uAB.value = ab; { const f = U.uFeu.value; f.set(0, 0.05, 10.2, 1).applyMatrix4(g.matrixWorld); f.w = visible ? ab * (0.9 + 0.1 * Math.sin(U.uTime.value * 63)) : 0; } this.jet.visible = visible && ab > 0.02; if (this.jet.visible) { this.jet.position.copy(g.position); this.jet.quaternion.copy(g.quaternion); } }
   jetAilier(i, g, ab) { const j = this.jets[i]; if (!j) return; j.visible = !!g && ab > 0.02; if (j.visible) { j.position.copy(g.position); j.quaternion.copy(g.quaternion); j.scale.copy(g.scale); j.u.value = ab; } }
   flash(x, y, z, k, r = 1, g = 0.6, b = 0.3) { this.flashes.push({ x, y, z, k, r, g, b, t: 0 }); }
   explosion(x, y, z, s = 1, vx = 0, vy = 0, vz = 0, water = false) {
@@ -171,14 +177,14 @@ export class FX {
     for (let i = 0; i < 46 * s; i++) this.sparks.spawn(x, y, z, vx * 0.5 + randn() * 120, vy * 0.5 + randn() * 120 + 10, vz * 0.5 + randn() * 120, rand(1.6, 0.5), 0.12, 1, 0.55, 0.20, 34);
     this.flash(x, y, z, 90 * s);
   }
-  decaler(D) { this.rib.decaler(D); for (const p of this.puffs.P) { p.x -= D.x; p.z -= D.z; } for (const q of this.sparks.S) { q.x -= D.x; q.z -= D.z; } } // tout ce qui flotte suit le recalage du vol
+  decaler(D) { this.rib.decaler(D); this.gerbe.decaler(D); for (const p of this.puffs.P) { p.x -= D.x; p.z -= D.z; } for (const q of this.sparks.S) { q.x -= D.x; q.z -= D.z; } } // tout ce qui flotte suit le recalage du vol
   update(dt, t) {
     for (let i = this.debris.length - 1; i >= 0; i--) { // morceaux en feu : chacun tire sa trainee
       const d = this.debris[i]; d.t += dt; if (d.t > d.life) { this.rib.close(d.r); this.debris.splice(i, 1); continue; } const f = 1 - d.t / d.life, q = Math.exp(-0.75 * dt); d.vx *= q; d.vz *= q; d.vy = d.vy * q - 11 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; this.sparks.draw(d.x, d.y, d.z, 1.1 + f, 0, 0, 0, 1, 0.5, 0.16, 9 * f);
       if (d.r === undefined) { const n = rand(0.13, 0.07); d.r = this.rib.open({ w0: 0.55, w1: 1.9, life: 2.4, kind: 1, color: [n * 1.05, n, n * 0.95], alpha: 0.95, step: 2.2, wob: 0.5 }); } this.rib.push(d.r, d.x, d.y, d.z, 0.25 + 0.75 * f, t);
       d.e -= dt; if (d.e <= 0) { d.e = 0.05; this.puffs.add(d.x, d.y, d.z, { vx: d.vx * 0.55, vy: d.vy * 0.55, vz: d.vz * 0.55, s0: 0.6 + 0.5 * f, s1: 1.6 + 1.6 * f, life: 0.38, heat: 1.25 * f, hk: 4, r: 0.1, g: 0.09, b: 0.08, den: 1.5, f0: 0.12, al: 0.3 + 0.7 * f }); }
     }
-    this.rib.update(t); this.puffs.update(dt); let best = null;
+    this.rib.update(t); this.percee.update(t); this.gerbe.update(t, this.e.cam.position); this.puffs.update(dt); let best = null;
     for (let i = this.flashes.length - 1; i >= 0; i--) { const f = this.flashes[i]; f.t += dt; const k = f.k * Math.exp(-f.t * 15); if (f.t > 0.4) { this.flashes.splice(i, 1); continue; } this.sparks.draw(f.x, f.y, f.z, 5 + f.k * 0.40 * (0.6 + f.t * 2.4), 0, 0, 0, f.r, f.g, f.b, k * 0.34); if (!best || k > best.k0) { best = f; best.k0 = k; } }
     if (best) { U.uFlash.value.set(best.x, best.y, best.z, clamp(best.k0 / 20, 0, 4)); U.uFlashCol.value.set(best.r * 14, best.g * 14, best.b * 14); } else U.uFlash.value.w = 0; { const l = this.lueur; if (l.w > U.uFlash.value.w) { U.uFlash.value.copy(l); U.uFlashCol.value.set(14, 8.2, 3.6); } } // le moteur d'un missile qui frole l'avion eclaire son fuselage
   }

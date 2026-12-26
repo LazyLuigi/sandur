@@ -27,6 +27,7 @@ export const U = {
   uCloudSh: { value: null }, uCloudShC: { value: new THREE.Vector3(0, 0, 1 / 36000) },
   uWind: { value: new THREE.Vector3() },
   uCloud: { value: new THREE.Vector4(1150, 2700, 0.55, 0.040) }, // base, sommet, couverture, extinction
+  uTrou: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uTrouD: { value: new THREE.Vector4(0, 1, 0, 0) }, // trous perces dans la couche par les avions (centre dans le repere du vent, rayon) ; axe de la lumiere, force des rayons
   uSil: { value: Array.from({ length: 14 }, () => new THREE.Vector4()) }, uSilC: { value: new THREE.Vector4() }, // sillage de l'avion dans les nuages : points (repere du vent) et rayons, sphere englobante
   uImm: { value: 0 }, uHSol: { value: null }, uVoile: { value: new THREE.Vector4() }, // avion dans la couche ; soleil recu par l'avion ; voile blanc de la percee
   uNu: { value: new THREE.Vector4(720, 1, 1, 0) },              // nappe : epaisseur ; tours : quantite, hauteur

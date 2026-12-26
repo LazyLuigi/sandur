@@ -3,6 +3,7 @@ import { THREE, U, clamp, smooth, lerp, damp, rand, randn, DEG } from './core.js
 import { Body, G0 } from './flight.js';
 import { Vol, manette } from './vol.js';
 import { cerveau, pense, repartir, serre, sillage } from './ia.js';
+import { force } from './gerbe.js';
 const V3 = THREE.Vector3; const v1 = new V3(), v2 = new V3(), v3 = new V3(), FW = new V3(0, 0, -1), UP = new V3(0, 1, 0);
 
 export const ARCHES = [{ x: 1200, z: 9250, r: -0.30, s: 1 }, { x: -7100, z: 520, r: Math.PI / 2, s: 1.05 }];
@@ -29,7 +30,7 @@ export class Plane {
     const R = this.w.fx.rib, me = this.team === 0; this.tr = [0, 1].map(() => R.open({ w0: me ? 0.085 : 0.12, w1: me ? 0.13 : 0.22, life: me ? 3.4 : 2.4, alpha: me ? 0.72 : 0.9, kind: 0, step: 7, wob: 0.22, fin: 0.03 }));
     if (!me) this.sm = [R.open({ w0: 0.42, w1: 1.15, life: 4.2, alpha: 0.62, kind: 1, step: 11, wob: 0.45, color: [0.84, 0.84, 0.84], fin: 0.012 })];
   }
-  untrail() { for (const r of [...(this.tr || []), ...(this.sm || [])]) this.w.fx.rib.close(r); this.tr = this.sm = null; }
+  untrail() { const F = this.w.fx; for (const r of [...(this.tr || []), ...(this.sm || [])]) F.rib.close(r); this.tr = this.sm = null; if (F.gerbe) F.gerbe.lache(this); if (F.percee) F.percee.lache(this); }
   local(x, y, z, o) { return o.set(x, y, z).applyQuaternion(this.body.q).add(this.body.pos); }
   visual(dt, t) {
     const b = this.body, P = this.view, g = P.group, V = this.vol, c = this.ctl; g.position.copy(b.pos); g.quaternion.copy(b.q);
@@ -58,7 +59,7 @@ export class World {
   // un ailier, a gauche (-1) ou a droite (1)
   spawnWing(cote, nom, x, y, z, hd, v) { const p = this.avion('kria', 0, x, y, z, hd, v, 0.62); p.vol.perf = 0.92; p.cote = cote; p.name = nom; p.ai.st = 'forme'; return p; }
   remove(p) { p.untrail(); this.e.solid.remove(p.view.group); this.pool[p.type].push(p.view); const i = this.planes.indexOf(p); if (i >= 0) this.planes.splice(i, 1); this.recense(); }
-  clear() { for (const p of [...this.planes]) if (p !== this.player) this.remove(p); for (const m of this.missiles) this.killMissile(m); this.missiles.length = 0; this.bullets.length = 0; this.flares.length = 0; this.cible = null; this.enVol = 0; if (this.route) this.route.n = 0; if (this.terre) this.terre.clear(); }
+  clear() { for (const p of [...this.planes]) if (p !== this.player) this.remove(p); if (this.fx.gerbe) this.fx.gerbe.vide(); for (const m of this.missiles) this.killMissile(m); this.missiles.length = 0; this.bullets.length = 0; this.flares.length = 0; this.cible = null; this.enVol = 0; if (this.route) this.route.n = 0; if (this.terre) this.terre.clear(); }
   enemies() { return this.hostiles; }
   get cibles() { return this.sol.length ? this.hostiles.concat(this.sol) : this.hostiles; } // tout ce que l'on peut viser : les avions, puis ceux d'en bas (sol.js)
 
@@ -147,10 +148,15 @@ export class World {
     let ja = 0; for (const p of this.planes) if (p.alive && !p.gone) { const bl = Math.sin(t * 7 + p.spin * 9) > 0.86; if (p.type === 'kria') { p.local(6.6, 0.03, 2.4, v1); S.draw(v1.x, v1.y, v1.z, 0.28, 0, 0, 0, 0.2, 1, 0.45, 3); p.local(-6.6, 0.03, 2.4, v1); S.draw(v1.x, v1.y, v1.z, 0.28, 0, 0, 0, 1, 0.12, 0.08, 3.5); if (bl) { p.local(2.56, 2.66, 7.6, v1); S.draw(v1.x, v1.y, v1.z, 0.34, 0, 0, 0, 1, 1, 1, 3); } if (p !== this.player && this.fx.jetAilier) this.fx.jetAilier(ja++, p.view.group, p.dc < 900 ? p.body.ab : 0); } else { p.local(1.02, 0.36, 2.55, v1); S.draw(v1.x, v1.y, v1.z, 0.62, 0, 0, 0, 1, 0.55, 0.25, 3 + 7 * p.body.ab); p.local(-1.02, 0.36, 2.55, v1); S.draw(v1.x, v1.y, v1.z, 0.62, 0, 0, 0, 1, 0.55, 0.25, 3 + 7 * p.body.ab); } if (p.hp < 45) { p.smokeT -= dt; if (p.smokeT <= 0) { p.smokeT = 0.05; p.local(randn(), 0.3, 4, v1); this.fx.puffs.add(v1.x, v1.y, v1.z, { vx: p.body.vel.x * 0.35, vy: p.body.vel.y * 0.35, vz: p.body.vel.z * 0.35, s0: 0.9, s1: 5, life: 1.5, heat: p.hp < 25 ? 0.6 : 0, hk: 6, r: 0.17, g: 0.165, b: 0.16, al: 0.8, den: 1.6 }); } } }
     if (this.fx.jetAilier) for (; ja < 3; ja++) this.fx.jetAilier(ja, null, 0); this.wash(dt);
   }
-  // embruns et poussiere souleves en rase-mottes
+  // mur d'eau et poussiere souleves en rase-mottes
   wash(dt) {
+    const G = this.fx.gerbe, Q = this.fx.percee, t = U.uTime.value;
     for (const p of this.planes) {
-      if (!p.alive || p.agl > 34 || p.body.v < 110) continue; const k = (1 - p.agl / 34) * smooth(110, 230, p.body.v); p.wt = (p.wt || 0) + dt * (14 + 46 * k); const b = p.body; while (p.wt > 1) { p.wt -= 1; const s = Math.random() < 0.5 ? 1 : -1; v1.copy(b.pos).addScaledVector(b.fwd, -rand(26, 8)).addScaledVector(b.right, s * rand(6.5, 1.5)); const h = this.g.at(v1.x, v1.z), wtr = h < 0.3 || this.wet(v1.x, v1.z), y = Math.max(h, 0); if (wtr) this.fx.puffs.add(v1.x, y + 0.5, v1.z, { vx: b.vel.x * 0.16 + b.right.x * s * rand(13, 4), vy: rand(13, 5) * (0.4 + k), vz: b.vel.z * 0.16 + b.right.z * s * rand(13, 4), s0: 1.2, s1: rand(9, 5), life: rand(1.6, 0.9), r: 0.93, g: 0.96, b: 0.98, al: 0.25 + 0.6 * k, rise: -7, drag: 1.4, f0: 0.35 }); else if (Math.random() < 0.55) this.fx.puffs.add(v1.x, y + 0.6, v1.z, { vx: b.vel.x * 0.12 + b.right.x * s * 6, vy: rand(6, 2), vz: b.vel.z * 0.12 + b.right.z * s * 6, s0: 1.5, s1: rand(9, 5), life: rand(1.9, 1.1), r: 0.36, g: 0.35, b: 0.335, al: 0.10 + 0.34 * k, drag: 1.5, f0: 0.35 }); }
+      if (Q && p.alive) Q.suivre(p, t);
+      const b = p.body, bas = p.alive && p.agl < 36 && b.v > 105; if (!bas && !p.voie_) continue; const h = this.g.at(p.pos.x, p.pos.z), eau = h < 0.3 || this.wet(p.pos.x, p.pos.z), y = Math.max(h, 0);
+      if (G) { p.eau = damp(p.eau || 0, bas && eau ? force(p.agl, b.v) : 0, eau ? 14 : 22, dt); G.suivre(p, bas || p.eau > 0.02 ? p.eau : 0, eau ? y : p.voie_ ? p.voie_.y : y, t + dt, p === this.player); } // t + dt : l'heure de l'image que l'on prepare ; sinon le mur serait coupe net a sa pointe
+      if (!bas || eau) continue; const k = (1 - p.agl / 36) * smooth(110, 230, b.v); p.wt = (p.wt || 0) + dt * (14 + 46 * k);
+      while (p.wt > 1) { p.wt -= 1; const s = Math.random() < 0.5 ? 1 : -1; v1.copy(b.pos).addScaledVector(b.fwd, -rand(26, 8)).addScaledVector(b.right, s * rand(6.5, 1.5)); if (Math.random() < 0.55) this.fx.puffs.add(v1.x, Math.max(this.g.at(v1.x, v1.z), 0) + 0.6, v1.z, { vx: b.vel.x * 0.12 + b.right.x * s * 6, vy: rand(6, 2), vz: b.vel.z * 0.12 + b.right.z * s * 6, s0: 1.5, s1: rand(9, 5), life: rand(1.9, 1.1), r: 0.36, g: 0.35, b: 0.335, al: 0.10 + 0.34 * k, drag: 1.5, f0: 0.35 }); }
     }
   }
   wet(x, z) { return this.riverAt ? this.riverAt(x, z) : false; }

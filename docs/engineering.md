@@ -8,7 +8,17 @@
 
 Shaders live alongside their passes in JavaScript, with shared GLSL in [glsl.js](../js/glsl.js). The [build script](../fabrication/webgpu/refaire.mjs) collects program variants in Chromium, translates GLSL through SPIR-V into WGSL and serializes the results and binding data. Each quality preset gets one grayscale PNG. Each pixel holds one byte. [assets.js](../js/assets.js) inflates the data and reads the length-prefixed JSON.
 
-For version 2.7.0 the High preset packs 58 program entries into 225,242 bytes. The browser still creates the GPU shader modules and render pipelines. The PNG is a lossless transport format. Translation happens ahead of time.
+For version 2.8.1 the High preset packs 63 program entries into 253,800 bytes. The browser still creates the GPU shader modules and render pipelines. The PNG is a lossless transport format. Translation happens ahead of time.
+
+## What the jet leaves behind
+
+**At sea level.** [The spray pass](../js/gerbe.js) samples each low flight path at 34 m intervals. Instanced segments follow turns, so an aircraft can curve away while the old spray falls back into the sea. For a sample inside the volume the shader solves the trajectory backwards, asking which launch velocity could have brought water here. For individual droplets the vertex shader runs the same drag and gravity model forwards. The two layers agree even during slow motion.
+
+The renderer marches the volume at reduced resolution. Alternating near and far depth samples help it reconstruct the spray around the aircraft silhouette. The [quality settings](../js/quality.js) budget 0, 900, 3,200 or 6,000 individual droplet instances from Low through Ultra. Low keeps the volume. Foam can outlast the airborne water.
+
+**Under the cloud deck.** [The crossing tracker](../js/percee.js) watches for aircraft passing through the dense part of the layer at a vertical speed of at least 16 m/s. It merges nearby crossings and tracks up to two openings in wind space. [The density mask](../js/glsl.js) and [the light shafts](../js/clouds.js) share an axis, so the opening and the light below drift together. Each opening starts closing after 17 seconds and expires at 32 seconds unless refreshed. Try the Mist preset for an overcast sky with enough sunlight to see the shafts.
+
+The spray adapts work by [M7mdt7](https://github.com/M7mdt7/jet-threejs-video), which also inspired the cloud opening and the [vapor skirt](../js/fx.js). See the [original MIT notice](../js/gerbe.js#L7-L30).
 
 ## From the clouds to the ground
 

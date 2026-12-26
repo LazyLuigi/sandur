@@ -19,6 +19,7 @@ These components retain their own licenses. Keep the corresponding notices when 
 
 | Component | Files | Notice |
 | --- | --- | --- |
+| [jet-threejs-video](https://github.com/M7mdt7/jet-threejs-video) by M7mdt7. Adapted spray shape, noise and lighting, with inspiration for the vapor skirt, cloud opening and shafts of light. | `js/gerbe.js`, `js/percee.js`, parts of `js/fx.js` and `js/clouds.js` | [MIT, Copyright (c) 2026 M7mdt7](js/gerbe.js#L7-L30) |
 | Three.js 0.184.0 | `three/three.module.min.js`, `three/three.core.min.js` | [MIT](three/LICENCE-three.txt) |
 | B612 | `assets/b612.woff2`, `assets/b612-gras.woff2` | [SIL Open Font License 1.1](assets/LICENCE-b612.txt) |
 | B612 Mono | `assets/b612-mono.woff2`, `assets/b612-mono-gras.woff2` | [SIL Open Font License 1.1](assets/LICENCE-b612-mono.txt) |

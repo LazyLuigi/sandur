@@ -37,8 +37,11 @@ uniform vec4 uSil[14]; uniform vec4 uSilC;
 // Nuages : densite commune au rendu, aux ombres et aux reflets. Une carte meteo donne la nappe et les tours, un bruit 3D les sculpte,
 // un champ de bulles creuse les choux-fleurs. L'argument l est le log2 de la taille d'un pixel en metres : il choisit les niveaux de detail.
 export const CLOUD = `
-uniform sampler3D uShape; uniform sampler3D uDetail; uniform sampler2D uWeather; uniform vec3 uWind; uniform vec4 uCloud; uniform vec4 uNu; uniform vec4 uClair;
+uniform sampler3D uShape; uniform sampler3D uDetail; uniform sampler2D uWeather; uniform vec3 uWind; uniform vec4 uCloud; uniform vec4 uNu; uniform vec4 uClair; uniform vec4 uTrou[2]; uniform vec4 uTrouD;
 const float WT=52000.;
+// trou qu'un avion vient de percer : la couche s'ecarte autour de l'axe de la lumiere, le bruit des nuages en dechire le bord
+float gTr=1.; // 1 loin de tout trou ; en dessous, la marche raccourcit ses pas pour ne pas sauter par-dessus le bord
+float trou(vec3 p){ if(uTrou[0].w+uTrou[1].w<=0.) return 1.; float k=1.; for(int i=0;i<2;i++){ vec4 a=uTrou[i]; if(a.w>0.){ vec3 r=p+uWind-a.xyz; r-=uTrouD.xyz*dot(r,uTrouD.xyz); k*=smoothstep(.55,1.15,length(r)/a.w); } } gTr=k; return k; }
 #ifdef SIL
 // des tourbillons dechirent les bords : le rayon est bouscule par le meme champ de bulles que les nuages
 float sillage(vec3 q){ vec3 e=q-uSilC.xyz; if(dot(e,e)>uSilC.w*uSilC.w) return 0.; float m=-1.,g=9.; for(int i=0;i<13;i++){ vec4 a=uSil[i],b=uSil[i+1]; if(b.w<=0.) break; vec3 pa=q-a.xyz,ba=b.xyz-a.xyz; float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-3),0.,1.); vec3 r=pa-ba*h; r.y*=1.22; float R=max(mix(a.w,b.w,h),.5),k=1.-length(r)/R; if(k>m){ m=k; g=R; } } if(m<-.95) return 0.;
@@ -55,13 +58,13 @@ float couv(vec3 p,out float h){
   float cd=sat((w.r+uCloud.z-1.)*3.4),ep=uNu.x*(.30+.70*w.b)*(.45+.55*cd); float n=cd*mix(.86,1.12,w.b)*sat((1.-y/ep)*1.7);
   float bl=w.g*uNu.y,t=0.; if(bl>.015){ // la tour se deporte avec l'altitude : ses lobes debordent d'un cote puis de l'autre, jamais un cylindre
     float dv=smoothstep(250.,1500.,y)*(1.-.55*h); vec4 v=weather(p.xz+dv*vec2(sin(y*.0019+w.a*5.)*620.+sin(y*.0047)*230.,cos(y*.0023+w.a*4.)*620.+cos(y*.0053)*230.)); bl=max(bl*.80,min(v.g*uNu.y,bl*1.5+.10)); float ht=mix(.60,1.,w.a)*mix(.74,1.10,v.b)*pow(sat((bl-.02)/.86),.62); t=smoothstep(.0,.66,bl)*pow(sat((1.-h/max(ht,1e-3))*1.35),.62)*1.16; }
-  return max(n,t)*smoothstep(0.,55.,y);
+  return max(n,t)*smoothstep(0.,55.,y)*trou(p);
 }
 float forme(vec3 p,float l){ vec3 q=p+uWind; float a=textureLod(uShape,q/vec3(4300.,3700.,4300.),l-5.1).r,b=textureLod(uShape,q.zxy/1370.+.37,l-3.4).r; return clamp((a*.66+b*.34-.5)*1.32+.5,0.,1.); }
 float cloudBase(vec3 p,float l,out float h){ float C=couv(p,h); if(C<=.01) return 0.; return sat((forme(p,l)-1.+C)*2.1); }
 float gBos=.5,gMg=1.,gFin=.5; // bosses et grain fin du dernier point lu ; marge avant la surface
 const mat3 ROT=mat3(.36,.48,-.80,-.80,.60,0.,.48,.64,.60);
-float cloudDens(vec3 p,float l){ float h; float C=couv(p,h); gMg=1.; if(C<=.01) return 0.; float d=forme(p,l)-1.+C,sl=SILLAGE(p+uWind); d-=sl>0.?sl:sl*smoothstep(.02,.20,d); gMg=sl>0.?min(-d,.07):-d; if(d<=0.) return 0.; d=min(d*2.1,1.);
+float cloudDens(vec3 p,float l){ float h; gTr=1.; float C=couv(p,h); gMg=gTr<.999?.16:p.y-uCloud.x<64.?mix(.16,1.,smoothstep(1.2,3.,l)):1.; /* la base s'amincit vers le bas : a grands pas, un rayon sur deux passait au travers et le bord des trouees se piquetait */ if(C<=.01) return 0.; float d=forme(p,l)-1.+C,sl=SILLAGE(p+uWind); d-=sl>0.?sl:sl*smoothstep(.02,.20,d); gMg=sl>0.?min(-d,.07):gTr<.999?min(-d,.16):-d; if(d<=0.) return 0.; d=min(d*2.1,1.);
   vec3 q=p+uWind+uWind.y*vec3(4.7,.25,2.); float e=textureLod(uDetail,q/930.,l-2.9).r; gFin=.5; if(l<5.6){ float k=mix(.46,.34,sat(l*.5)),f=textureLod(uDetail,ROT*q/217.,l-.8).r; gFin=f; e=mix(e,f,k); } if(l<2.2){ float f=textureLod(uDetail,ROT*q.zxy/53.,l+1.2).r; gFin=mix(gFin,f,.42); e=mix(e,f,mix(.22,.08,sat(l*.45))); }
   gBos=e; float m=mix(1.-e,e,smoothstep(0.,.05,h)); m=e; float k=(1.-m)*mix(.86,.34,sat(d*1.35)); d=remap(d,k,1.,0.,1.); return sat(d*mix(2.2,5.2,smoothstep(-.45,1.5,l))); } // vu de tout pres, un bord de nuage est flou
 `;

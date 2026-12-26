@@ -86,9 +86,12 @@ export class Arrivee {
     p1.copy(K.p).sub(b.pos); tourne(p1); q0.setFromAxisAngle(UP, -dh); p2.copy(b.pos); b.pos.set(X.x, X.y, X.z); g.w.haut = false;
     for (const q of g.w.planes) if (q !== g.player) { const c = q.body; tourne(c.pos.sub(p2)).add(b.pos); tourne(c.vel); c.q.premultiply(q0); c.axes(); q.vol.hd = wrap(q.vol.hd + dh); q.slot = q.sa = q.sv = null; q.untrail(); q.trails(); q.view.group.position.copy(c.pos); q.view.group.quaternion.copy(c.q); q.agl = 900; } // la patrouille suit
     K.p.copy(b.pos).add(p1); tourne(K.d); tourne(K.u); tourne(b.vel); b.q.premultiply(q0.setFromAxisAngle(UP, -dh)); b.axes(); tourne(g.aim); g.player.vol.hd = wrap(g.player.vol.hd + dh); g.player.untrail(); g.player.trails(); g.view.group.position.copy(b.pos); g.view.group.quaternion.copy(b.q);
-    this.clair = 0; U.uClair.value.z = 0; this.sillage(false); e.vent.set(0, 0, 0); e.etage(false, true); e.jump(true); e.terrain.hate = 40; e.oeil = 3.4; this.role = 'sortie'; this.t = 0; g.state = 'intro'; g.introT = 0; g.direct = true; g.cs = -250; g.acc = 0; g.msg = this.msg || []; if (g.msg.length) this.a.radio(); this.a.shot && this.a.shot({ type: 'bandpass', f0: 420, f1: 1500, len: 1.2, g: 0.5, att: 0.30, wet: 1 }); const f = this.suite.monde; this.suite = {}; g.apply(0, 0.14); f && f();
+    this.clair = 0; U.uClair.value.z = 0; this.sillage(false); e.vent.set(0, 0, 0); e.etage(false, true); e.jump(true); this.perce = this.fx.percee ? 2 : 0; e.terrain.hate = 40; e.oeil = 3.4; this.role = 'sortie'; this.t = 0; g.state = 'intro'; g.introT = 0; g.direct = true; g.cs = -250; g.acc = 0; g.msg = this.msg || []; if (g.msg.length) this.a.radio(); this.a.shot && this.a.shot({ type: 'bandpass', f0: 420, f1: 1500, len: 1.2, g: 0.5, att: 0.30, wet: 1 }); const f = this.suite.monde; this.suite = {}; g.apply(0, 0.14); f && f();
   }
   // les premieres secondes sous les nuages : le blanc se dechire
-  apres(dt) { if (this.role !== 'sortie') return; this.t += dt; this.voile(1 - smooth(0.22, 1.25, this.t)); if (this.t > 2.4) this.stop(); }
+  apres(dt) {
+    if (this.perce && !--this.perce) { const b = this.g.player && this.g.player.body, Q = this.fx.percee; if (b) { const m = Q.milieu(), k = (m - b.pos.y) / Math.max(-b.vel.y, 40); Q.percer(b.pos.x - b.vel.x * k, m, b.pos.z - b.vel.z * k, U.uTime.value); } } // le trou par ou l'on vient d'arriver reste ouvert derriere nous
+    if (this.role !== 'sortie') return; this.t += dt; this.voile(1 - smooth(0.22, 1.25, this.t)); if (this.t > 2.4) this.stop();
+  }
   stop() { this.role = null; this.suite = {}; this.clair = 0; U.uClair.value.z = 0; this.sillage(false); U.uVoile.value.set(0, 0, 0, 0); this.e.terrain.hate = 0; this.e.oeil = 1; }
 }

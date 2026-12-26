@@ -1,0 +1,20 @@
+node_modules/
+.DS_Store
+# produits par les scripts de fabrication
+fabrication/ile/sortie/
+fabrication/ile/terrain
+fabrication/ile/masks
+fabrication/ile/refine
+fabrication/ile/tex
+fabrication/ile/sol
+fabrication/ile/smoke
+fabrication/ile/view
+fabrication/musique/outils/
+fabrication/avions/*.so
+fabrication/avions/*.pkl
+fabrication/avions/*.png
+fabrication/engins/*.pkl
+fabrication/engins/*.png
+fabrication/engins/pistes.json
+__pycache__/
+essais/relief.u16

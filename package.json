@@ -1,0 +1,23 @@
+{
+  "name": "sandur",
+  "version": "2.7.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "author": "LazyLuigi",
+  "type": "module",
+  "description": "Arcade air combat over a volcanic island with Three.js, WebGPU and WebGL 2.",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node serveur.mjs",
+    "telephone": "node serveur.mjs --reseau",
+    "essais": "node essais/tout.mjs"
+  },
+  "devDependencies": {
+    "@webgpu/glslang": "0.0.15",
+    "meshoptimizer": "1.3.0",
+    "playwright": "1.63.0",
+    "three": "0.184.0"
+  }
+}

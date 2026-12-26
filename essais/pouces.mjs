@@ -1,0 +1,12 @@
+// pouces imparfaits : angles, amplitudes et rythmes tires au hasard. Quelle part des gestes est reconnue ?
+import {mk,ctl} from './sim.mjs';
+const {g,E}=mk(); g.on.end=()=>{}; let rnd=11; const R=(a=0,b=1)=>a+(b-a)*((rnd=(rnd*16807)%2147483647)/2147483647), cl=x=>Math.max(0,Math.min(1,x)), N=300;
+const rampe=(t,t0,d,a,b)=>a+(b-a)*cl((t-t0)/d);
+const joue=(f,T=3.4)=>{ g.begin('libre'); g.state='jeu'; const b=g.player.body; b.place(0,1500,0,0,R(150,380)); g.player.vol.reset(b); g.in.gaz=.55; const vu=[]; let av=null; for(let i=0;i<T*60;i++){ g.update(1/60,ctl(f(i/60))); E.time+=1/60; const F=g.player.vol.fig,k=F&&F.k; if(k&&k!==av) vu.push(k); av=k||null; } return vu; };
+const G={
+ cobra(){ const g0=R(0,.11),td=R(.08,.3),ts=R(.05,.75),m=R(.75,1),an=R(-.6,.6),up=R(.05,.22),h=R(.15,.75),tg=ts+h+R(.75,1.3),L=R(.3,.95); return t=>{ const k=m*(t<ts+h?rampe(t,ts,up,0,1):1-cl((t-ts-h)/.08)); return {gaz:t<tg?rampe(t,0,td,L,g0):rampe(t,tg,.2,g0,1),sx:k*Math.sin(an),sy:k*Math.cos(an)}; }; },
+ chandelle(){ const g0=R(0,.11),td=R(.08,.3),ts=R(.05,.75),m=R(.75,1),an=R(-.6,.6),up=R(.05,.22),h=R(.35,1.4),tg=ts+R(.2,.75),tu=R(.08,.3),L=R(.3,.95),g1=R(.9,1); return t=>{ const k=m*(t<ts+h?rampe(t,ts,up,0,1):1-cl((t-ts-h)/.08)); return {gaz:t<tg?rampe(t,0,td,L,g0):rampe(t,tg,tu,g0,g1),sx:k*Math.sin(an),sy:k*Math.cos(an)}; }; },
+ kulbit(){ const g0=R(0,.11),td=R(.08,.3),ts=R(.05,.75),m=R(.75,1),an=R(-.6,.6),up=R(.05,.22),h=R(1.3,1.9),tg=ts+R(1.25,1.9),L=R(.3,.95); return t=>{ const k=m*(t<ts+h?rampe(t,ts,up,0,1):1-cl((t-ts-h)/.08)); return {gaz:t<tg?rampe(t,0,td,L,g0):rampe(t,tg,.2,g0,1),sx:k*Math.sin(an),sy:k*Math.cos(an)}; }; },
+ tranche(){ const s=R()<.5?-1:1,g0=R(0,.12),t0=R(.35,1),td=R(.08,.3),bas=R(0,.6),tu=R(.08,.35),m=R(.7,1),an=R(-.55,.55),L=R(.35,.9),g1=R(.9,1); return t=>{ const k=m*rampe(t,0,.15,0,1)*(t<t0+td+bas+tu+.7?1:0); return {gaz:t<t0+td+bas?rampe(t,t0,td,L,g0):rampe(t,t0+td+bas,tu,g0,g1),sx:s*k*Math.cos(an),sy:k*Math.sin(an)}; }; },
+ tonneau(){ const s=R()<.5?-1:1,a=R(.05,.15),b=R(.05,.15),e=R(.07,.2),m=R(.9,1),an=R(-.35,.35),r=.035; return t=>{ const u=t-.4,p=(q,d)=>cl(q/r)*cl((d+r-q)/r),k=m*(u<a+r?p(u,a):p(u-a-r-e,b)); return {gaz:1,sx:s*k*Math.cos(an),sy:k*Math.sin(an)}; }; } };
+for(const k in G){ const C={}; let ok=0; for(let i=0;i<N;i++){ const v=joue(G[k]()).join('+')||'rien'; C[v]=(C[v]||0)+1; if(v===(k==='kulbit'||k==='chandelle'?'cobra+'+k:k)) ok++; } console.log(k.padEnd(9),'reconnu',(ok/N*100).toFixed(0)+' %',JSON.stringify(C)); }

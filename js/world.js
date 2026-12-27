@@ -1,7 +1,7 @@
 // Monde du jeu : avions, canon, missiles, leurres, esquives, effets lies au vol.
 import { THREE, U, clamp, smooth, lerp, damp, rand, randn, DEG } from './core.js';
 import { Body, G0 } from './flight.js';
-import { Vol, manette } from './vol.js';
+import { Vol, manette, HAUTEUR_ASSISTEE } from './vol.js';
 import { cerveau, pense, repartir, serre, sillage } from './ia.js';
 import { force } from './gerbe.js';
 const V3 = THREE.Vector3; const v1 = new V3(), v2 = new V3(), v3 = new V3(), FW = new V3(0, 0, -1), UP = new V3(0, 1, 0);
@@ -46,7 +46,7 @@ export class Plane {
 
 export class World {
   constructor(engine, fx, hangar, audio) {
-    this.e = engine; this.fx = fx; this.h = hangar; this.a = audio; this.g = engine.terrain.ground; this.roc = hitRock; this.planes = []; this.hostiles = []; this.ailiers = []; this.bullets = []; this.missiles = []; this.flares = []; this.pool = { hrafn: [], kria: [], miss: [] }; this.t = 0; this.on = {}; this.player = null; this.diff = 1; this.haut = false;
+    this.e = engine; this.fx = fx; this.h = hangar; this.a = audio; this.g = engine.terrain.ground; this.roc = hitRock; this.planes = []; this.hostiles = []; this.ailiers = []; this.bullets = []; this.missiles = []; this.flares = []; this.pool = { hrafn: [], kria: [], miss: [] }; this.t = 0; this.on = {}; this.player = null; this.diff = 1; this.haut = false; this.antiCrash = false;
     this.cote = 1; this.talon = null; this.sixT = 12; this.meute = 2; this.salve = 9; this.salveT = 9; this.enVol = 0; this.enVolMax = 1; this.vMis = 560; this.cible = null; this.sol = []; this.terre = null; this.tirsSol = 0; this.dureSol = 0.3; // combien d'ennemis visent le joueur en meme temps, rythme et nombre de leurs missiles
   }
   emit(n, ...a) { if (this.on[n]) this.on[n](...a); }
@@ -110,7 +110,12 @@ export class World {
       const b = p.body; p.hitT += dt;
       if (!p.alive) { // chute en flammes
         p.dead += dt; p.ctl.pitch = -0.15; p.ctl.roll = clamp(p.spin * 1.3, -1, 1); b.vel.y -= 6 * dt; b.step(dt, p.ctl); p.smokeT -= dt; if (p.smokeT <= 0) { p.smokeT = 0.03; this.fx.puffs.add(p.pos.x, p.pos.y, p.pos.z, { vx: b.vel.x * 0.25, vy: b.vel.y * 0.25 + 3, vz: b.vel.z * 0.25, s0: 2.2, s1: 9, life: 2.6, heat: 0.95, hk: 3.5, r: 0.13, g: 0.125, b: 0.12, den: 2.4, drag: 2 }); } const s = g.surf(p.pos.x, p.pos.z); if (p.pos.y < s + 2 || (p.fall && p.dead > p.fall)) { const wtr = s <= 0.01 && p.pos.y < 8; this.fx.explosion(p.pos.x, Math.max(p.pos.y, s + 2), p.pos.z, 1.7, b.vel.x * 0.2, 5, b.vel.z * 0.2); if (wtr) this.fx.explosion(p.pos.x, 0, p.pos.z, 1.8, 0, 0, 0, true); this.a && this.a.boom(p.pos, 1.5); if (p !== P) this.remove(p); else { p.gone = true; p.view.group.visible = false; p.untrail(); p.alive = false; p.dead = -1e9; b.vel.set(0, 0, 0); b.s = { ...b.s, m: 1e9 }; } } if (p.gone) { b.vel.set(0, 0, 0); } continue; }
-      if (p.ai && (p.tk = (p.tk + 1) % 3) === 0) pense(this, p, dt * 3); if (p.serre && p.ai && p.ai.st === 'forme') serre(this, p, dt); else { p.serre = false; p.vol.step(b, dt, p.agl); } const s = g.surf(p.pos.x, p.pos.z); p.agl = p.pos.y - s;
+      if (p.ai && (p.tk = (p.tk + 1) % 3) === 0) pense(this, p, dt * 3); const aide = p === P && this.antiCrash && !this.haut && !this.god;
+      if (p.serre && p.ai && p.ai.st === 'forme') serre(this, p, dt); else { p.serre = false; p.vol.step(b, dt, p.agl, aide ? g : null); }
+      const s = g.surf(p.pos.x, p.pos.z);
+      // Derniere securite a la position reelle, apres les decalages lateraux des figures.
+      if (aide) p.pos.y = Math.max(p.pos.y, s + HAUTEUR_ASSISTEE);
+      p.agl = p.pos.y - s;
       if (p.agl < 1.6 || hitRock(p.pos, 2.2)) { if (p === P && !this.god && this.racle(p, s)) { /* il rebondit */ } else if (p === P && this.god || p.team === 0 && p !== P) { p.pos.y = Math.max(p.pos.y, s + 3); p.vol.ga = Math.max(p.vol.ga, 0.05); } else { const by = p.hitT < 5 ? p.lastBy : null; this.damage(p, 1000, by, 'sol'); p.fall = 0; } continue; }
       if (p.gun) this.shoot(p, dt); else p.fireT = Math.max(0, p.fireT - dt);
       for (const L of [p.missT, p.flT]) for (let i = L.length - 1; i >= 0; i--) { L[i] -= dt; if (L[i] <= 0) { L.splice(i, 1); if (L === p.missT) p.miss++; else p.fl++; } }

@@ -11,6 +11,7 @@ const ESSAIS = {
   vol: 'virages, gaz, pouces au hasard et figures près du sol, avec un pilote qui obéit à l\'alerte',
   hasard: 'gaz et manche jetés au hasard près du sol : combien de vols perdus',
   sol: 'l\'alerte laisse-t-elle le temps de remonter ? rebond ou explosion selon l\'angle',
+  assistance: 'aide anti-crash au ras de l’eau et sur le relief, avec témoin sans aide',
   combos: 'chaque figure est reconnue, et rien d\'autre ne la déclenche',
   pouces: 'les mêmes gestes avec des pouces imprécis',
   figures: 'le poursuivant passe devant',

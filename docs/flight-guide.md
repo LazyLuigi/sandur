@@ -74,3 +74,5 @@ In **Training**, each missed gate adds four seconds. Ease off the throttle befor
 In **Combat**, fast passes below 60 m build your score multiplier up to ×3 and help preserve a higher multiplier. Kills, maneuvers and dodges can take it to ×8. Taking damage costs you progress.
 
 **PULL UP!** means you have roughly a second to react. Raise the nose immediately. A shallow scrape can bounce you off the terrain and damage the hull. A hard impact ends your flight.
+
+**Crash Avoidance** is off by default. Turn it on in Settings, including from Pause, or choose **Retry with Crash Avoidance** after a ground crash. The jet pulls out of dives and anticipates slopes to keep at least 1.9 m above terrain and water. You can still turn and climb. Watch out for rock spires, arches and enemy fire. The setting is saved in this browser.

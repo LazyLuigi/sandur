@@ -65,6 +65,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .act{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:10px}
 .act button{min-height:48px;font-size:19px;font-weight:700;border-bottom:3px solid rgba(234,244,242,.35)}
 .act button:first-child{border-color:var(--lichen)}
+.act button[data-do=assist]{color:var(--lichen)}
 .act button:hover{border-color:var(--lichen)}
 .lig{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:4px 18px;align-items:center;border-bottom:1px solid rgba(234,244,242,.14);padding:3px 0}
 .lig label,.lig>span{color:var(--brume)}
